@@ -13,3 +13,8 @@ variable "subnets" {
     az   = string
   }))
 }
+
+variable "allowed_cidrs" {
+  description = "Origenes autorizados hacia el ALB"
+  type        = list(string)
+}

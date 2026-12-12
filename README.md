@@ -1,73 +1,69 @@
-# NexoAndes U2 — Portal Operacional en AWS (actualización inmutable)
+# NexoAndes U3 — Monitoreo, autoescalamiento y remediación automática (AWS)
 
 **Estudiante:** Jennifer de Lourdes Hernández Guerra · **Asignatura:** Automatización de Infraestructura con IaC (IC106TICL) · **Sección:** 50
-**Identidad de laboratorio:** X = 5 · alumno `a005` · curso `c50` · prefijo `na-u2-c50-a005`
+**Identidad de laboratorio:** X = 5 · alumno `a005` · curso `c50` · prefijo U3 `na-u3-c50-a005` · región `us-east-1`
 
-> **Alcance:** por indicación del docente en el chat del curso (Teams, fecha: _completar_), la evaluación se realiza únicamente en AWS.
+> **Alcance:** las pruebas operacionales se ejecutan solo en AWS. Por indicación del docente en el chat del curso (Teams, 09-11-2026, 22:22) no se realiza Azure; por eso este repositorio no contiene una base Azure heredada y U3 no modifica ningún recurso Azure.
 
 ## Arquitectura implementada
 
-![Arquitectura AWS](docs/diagrama_aws.png)
+![Arquitectura U3](docs/diagrama_u3.png)
 
-VPC `10.5.0.0/16` con dos subredes públicas en zonas distintas (`10.5.10.0/24` y `10.5.20.0/24`), Internet Gateway, Application Load Balancer (HTTP 80) y un Auto Scaling Group (base 2, máximo temporal 3) con Launch Template versionado e Instance Refresh rolling como controlador único del reemplazo.
+Artefacto del Portal: paquete docente **0.1.2** (`environments/aws/templates/user_data_u3.sh.tpl`, que reemplaza la 0.1.1 por la correccion de permisos del venv, error `203/EXEC`). Se registra el build realmente desplegado en cada ejecucion.
 
-## Estructura
+Se reutiliza la base de U2 (VPC `10.5.0.0/16`, subredes `10.5.10.0/24` y `10.5.20.0/24`, ALB, Target Group `/health`) y se agrega: bucket S3 privado de coordinación, ASG con Launch Template Ubuntu 24.04 y `LabInstanceProfile`, política de seguimiento de destino por CPU, salud ELB para remediar por reemplazo, alarmas informativas y panel CloudWatch. La clasificación de señales está en `docs/matriz_senales.md` y el plan de ensayos en `docs/plan_ensayos_U3.md`.
 
-| Ruta | Contenido |
+## Capacidad y convenciones
+
+| Elemento | Valor |
 |---|---|
-| `environments/aws/` | Root module, backend S3, variables, outputs y plantilla `user_data_u2.sh.tpl` (artefacto docente) |
-| `modules/aws_network/` | VPC, subredes, IGW, rutas, Security Groups y SG por defecto sin reglas |
-| `modules/aws_compute/` | Launch Template (IMDSv2), ALB, Target Group, Listener y ASG |
-| `.github/workflows/terraform.yml` | Pipeline: controles, plan guardado, gate, apply, plan posterior y destrucción controlada |
-| `observacion/` | Scripts de la ventana de observación y analizador de apoyo |
-| `docs/` | Diagrama y declaración de uso de IA |
+| Capacidad inicial / mínima / máxima | 2 / 2 / 4 |
+| Reserva de reemplazo | 2 (máximo 4 + reserva 2 = 6 EC2 totales) |
+| Política | Target tracking `ASGAverageCPUUtilization` = 25 %, calentamiento 120 s |
+| Salud | ASG con `health_check_type = ELB`, gracia 360 s; Target Group `/health`, 10 s, 2/2 |
+| Mantenimiento | `instance_maintenance_policy` 100 % / 200 % (la sustituta se lanza antes de terminar la afectada) |
+| Recursos nuevos U3 | prefijo `na-u3-c50-a005`; etiquetas `proyecto=NexoAndes`, `fase=U3`, `alumno`, `curso`, `proveedor=aws` |
+| Recursos heredados de U2 | VPC, subredes, SG, ALB, Target Group y Launch Template conservan el prefijo `na-u2-c50-a005` y la etiqueta `fase=U2` (no se renombran) |
 
-## Entradas, derivados y salidas
+**Atributos gestionados.** Terraform administra límites (`min_size`, `max_size`), salud, política y alarmas. El controlador de escalamiento modifica `desired_capacity`; por eso el ASG declara `ignore_changes = [desired_capacity]` (única exclusión, puntual) y un `apply` posterior no deshace el escalamiento.
 
-- **Entradas:** `x`, `curso`, `build_ref` (commit), `portal_version` (`v1`/`v2`), `aws_region`, `instance_type`, `capacidad_base`, `capacidad_maxima`.
-- **Derivados:** `alumno` (`a005`), prefijo, CIDR de VPC y subredes, tags (`proyecto`, `fase`, `alumno`, `curso`, `proveedor`) propagados a instancias y volúmenes.
-- **Salidas:** `alb_dns_name`, `endpoint`, `asg_name`, `launch_template_id`, `launch_template_version`, `target_group_arn`, `vpc_id`, `subnet_ids`, `portal_version`, `build_ref`.
+## Despliegue por etapas (pipeline)
 
-## Configuración del repositorio (sin secretos en Git)
+Variables de GitHub (Settings → Secrets and variables → Actions → Variables): `X=5`, `CURSO=c50`, `TF_STATE_BUCKET`, `AWS_REGION=us-east-1`, `ALLOWED_CIDRS` (lista JSON de `/32` del operador y del observador, p. ej. `["203.0.113.10/32"]`) y opcional `APP_VERSION`. Secrets: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` (credenciales temporales del laboratorio).
 
-- **Variables** (*Settings → Secrets and variables → Actions → Variables*): `X`, `CURSO`, `AWS_REGION`, `TF_STATE_BUCKET`.
-- **Secrets** (credenciales temporales del Learner Lab, se renuevan en cada sesión): `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`.
-- **Environment `production`:** revisor obligatorio (gate) y bypass de administradores desactivado.
-- **State:** bucket S3 con versionado y bloqueo (`use_lockfile`), fuera del repositorio.
+1. **Etapa 1** (`aplicar = true`, `crear_asg = false`): red, ALB, Target Group, Launch Template, bucket de coordinación, alarmas y panel. No hay instancias.
+2. **Token privado** (fuera de Git, Terraform, ZIP y evidencias): generar un valor aleatorio, crear `operator.json` con `{"token": "<valor>"}` y subirlo desde la consola S3 a `na-u3-c50-a005/control/operator.json` del bucket de coordinación. El contenido no se publica.
+3. **Etapa 2** (`aplicar = true`, `crear_asg = true`): Terraform comprueba por listado (sin leer su contenido) que `operator.json` existe y recién entonces crea el ASG, la política y las instancias. Si falta, el plan falla con un mensaje explícito.
+4. **Verificación de la base:** inventario, destinos sanos y `/api/check` con HTTP 200.
 
-## Operación
+El pipeline ejecuta formato, TFLint, `validate`, Checkov (bloqueante), plan guardado con aserciones IaC (IMDSv2, sin SSH, ALB sin `0.0.0.0/0`, bucket con bloqueo de acceso público, monitoreo detallado, salud ELB), gate `production` y apply del mismo plan, más un plan posterior con `-detailed-exitcode`.
 
-1. **Cambio de código:** rama `feature/...` → Pull Request → controles en verde → revisión escrita → merge a `Principal`.
-2. **Desplegar/actualizar/recuperar:** *Actions → Terraform CI/CD U2 (AWS) → Run workflow* en `Principal`, con `portal_version` (`v1` o `v2`) y `aplicar` marcado. El apply usa el mismo plan que se revisó y se aprueba en el gate `production`.
-3. **Plan posterior:** se ejecuta automáticamente y debe indicar que no hay cambios.
-4. **Destruir:** *Run workflow* con `destruir` marcado → plan de destrucción revisable → gate → destrucción. Después, verificar con consultas independientes (ver ficha E08).
+## Operación de los ensayos
 
-## Ventana de observación (CloudShell)
+1. `observacion/u3_inventario.sh` (ambas regiones) y revisión de sesión y presupuesto.
+2. Observadores en CloudShell: `observacion/u3_http.sh http://<alb> http_<ensayo>.csv` y `observacion/u3_estado.sh <asg> <tg-arn> us-east-1 estado_<ensayo>.log`.
+3. Portal (`http://<alb>/`): **Generar carga** (demanda) o **Iniciar falla controlada** (falla), con el token del operador y los parámetros autorizados en `docs/plan_ensayos_U3.md`.
+4. Observación hasta cumplir el plan; **Cerrar ensayo tras verificar** solo después de comprobar con consultas independientes.
+5. Restablecer y registrar la base antes del siguiente ensayo. Los ensayos son separados.
 
-```bash
-curl -O https://raw.githubusercontent.com/jhernandezguerra88-oss/evu2_hernandezguerra_jenniferdelourdes/Principal/observacion/observar_http.sh
-curl -O https://raw.githubusercontent.com/jhernandezguerra88-oss/evu2_hernandezguerra_jenniferdelourdes/Principal/observacion/estado_controlador.sh
-chmod +x *.sh
-./observar_http.sh http://<dns-del-alb>/health muestras.csv          # pestaña 1
-./estado_controlador.sh <asg-name> <target-group-arn> estado.log      # pestaña 2
-python3 analizar_observacion.py muestras.csv --inicio <UTC> --estabilizacion <UTC> --estado estado.log
-```
+Lección operativa (heredada de U2): CloudShell cierra la sesión tras ≈ 20 min sin actividad; los observadores se inician con la sesión recién abierta, se verifican con `ls -l` y se toca la pestaña cada 5–10 min.
 
-Cadencia: 1 petición cada 2 s con timeout de 5 s y sin reintentos; ventana desde inicio − 60 s hasta estabilización + 120 s; registro de capacidad y estado del controlador cada 25 s (máximo exigido: 30 s).
+## Limpieza
 
-## Controles y excepciones justificadas
+Descargar y depurar los registros (CSV, logs y `events/` del bucket) antes de retirar. Destruir por el pipeline (`destruir = true`, plan de destrucción + gate). Comprobar con consultas independientes en las regiones usadas que no quedan EC2, ASG, ALB, Target Groups ni el bucket. No se tocan el backend ni recursos compartidos.
 
-Fmt, TFLint, validate y Checkov (bloqueante) se ejecutan sobre todo el repositorio. Las excepciones de Checkov están documentadas junto a cada recurso con `#checkov:skip` y su razón:
+## Controles de seguridad y excepciones documentadas
 
-| Control | Motivo |
-|---|---|
-| CKV_AWS_2, CKV_AWS_103, CKV_AWS_378, CKV2_AWS_20 | HTTP 80 por diseño (Anexo 1); no hay dominio ni certificado en el laboratorio |
-| CKV_AWS_260 | Portal público por HTTP 80; la verificación independiente es externa |
-| CKV_AWS_130 | Subredes públicas: el bootstrap requiere IP pública e Internet Gateway |
-| CKV_AWS_91, CKV2_AWS_28, CKV2_AWS_11 | Logs de acceso del ALB, WAF y flow logs de la VPC: fuera de alcance de la Fase U2 |
-| CKV_AWS_150 | La protección contra eliminación impediría el destroy exigido al cierre |
-| CKV2_AWS_5 | Los Security Groups se asocian en el módulo `aws_compute`; Checkov analiza el módulo de red de forma aislada |
+Checkov se ejecuta sin exclusión global. Las excepciones puntuales (comentarios `#checkov:skip` con su motivo) están en los módulos: ALB y Target Group por HTTP 80 sin dominio ni certificado; subredes públicas por requerir salida a repositorios; y en el bucket de coordinación, registro de acceso, versionado, replicación y KMS, por tratarse de objetos efímeros de laboratorio sin claves KMS administrables en Learner Lab.
 
-## Mejoras futuras
+## Referencias (APA 7.ª edición)
 
-Actualizar las acciones de GitHub a versiones sobre Node 24, fijar la imagen del runner (`ubuntu-24.04`) y habilitar HTTPS con dominio y certificado.
+- Amazon Web Services. (s. f.). *Target tracking scaling policies for Amazon EC2 Auto Scaling*. https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html
+- Amazon Web Services. (s. f.). *Instance maintenance policy*. https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-maintenance-policy-overview-and-considerations.html
+- Amazon Web Services. (s. f.). *Health checks for Auto Scaling instances*. https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html
+- AWS Academy. (2025). *AWS Academy Learner Lab* [Guía actualizada el 24 de junio de 2025, descargada el 2 de noviembre de 2026].
+- HashiCorp. (s. f.). *Manage AWS Auto Scaling groups*. https://developer.hashicorp.com/terraform/tutorials/aws/aws-asg
+
+## Uso de IA
+
+Ver `docs/declaracion_ia.md`.

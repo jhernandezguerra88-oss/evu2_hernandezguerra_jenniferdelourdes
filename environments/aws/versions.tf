@@ -8,10 +8,10 @@ terraform {
     }
   }
 
-  # Backend en el root efectivo (corrige U1). Bucket y region se
-  # entregan con terraform init -backend-config (ver README).
+  # Backend en el root efectivo. Bucket y region se entregan con
+  # terraform init -backend-config (ver README). El state de U3 usa su propia clave.
   backend "s3" {
-    key          = "u2/aws/terraform.tfstate"
+    key          = "u3/aws/terraform.tfstate"
     encrypt      = true
     use_lockfile = true
   }
