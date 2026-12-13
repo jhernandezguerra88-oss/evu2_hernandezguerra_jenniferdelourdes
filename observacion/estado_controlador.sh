@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Registra capacidad, estado del controlador (Instance Refresh) y salud de destinos.
+# Registra capacidad, estado del controlador (ASG activo y destinos) y salud de destinos.
 # Un ciclo cada 25 s (inicio a inicio) para cumplir "cada 30 s como maximo".
 # Uso (CloudShell): ./estado_controlador.sh <asg-name> <target-group-arn> salida.log
 set -u

@@ -1,15 +1,14 @@
-name: Terraform CI/CD U2 (AWS)
+name: Terraform CI/CD U3 (AWS)
 
 on:
   pull_request:
     branches: [Principal]
   workflow_dispatch:
     inputs:
-      portal_version:
-        description: "Version del Portal a desplegar"
-        type: choice
-        options: [v1, v2]
-        default: v1
+      crear_asg:
+        description: "Etapa 2: crear ASG, politica y alarmas (solo tras cargar operator.json en S3)"
+        type: boolean
+        default: false
       aplicar:
         description: "Ejecutar apply tras el gate (solo rama Principal)"
         type: boolean
@@ -23,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: terraform-u2-aws
+  group: terraform-u3-aws
   cancel-in-progress: false
 
 env:
@@ -32,7 +31,9 @@ env:
   TF_VAR_x: ${{ vars.X }}
   TF_VAR_curso: ${{ vars.CURSO }}
   TF_VAR_build_ref: ${{ github.sha }}
-  TF_VAR_portal_version: ${{ inputs.portal_version || vars.PORTAL_VERSION_DEFAULT || 'v1' }}
+  TF_VAR_app_version: ${{ vars.APP_VERSION || 'u3-v1' }}
+  TF_VAR_allowed_cidrs: ${{ vars.ALLOWED_CIDRS }}
+  TF_VAR_crear_asg: ${{ inputs.crear_asg || false }}
   AWS_DEFAULT_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
   # Credenciales temporales (AWS Academy) como secrets; nunca versionadas.
   AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -101,6 +102,13 @@ jobs:
           # IMDSv2 obligatorio y sin SSH abierto
           jq -e '[.resource_changes[] | select(.type=="aws_launch_template") | .change.after.metadata_options[0].http_tokens] | all(. == "required")' plan.json
           jq -e '[.resource_changes[] | select(.type=="aws_security_group") | .change.after.ingress[]? | select(.from_port==22)] | length == 0' plan.json
+          # ALB solo desde origenes autorizados (nunca 0.0.0.0/0 hacia el puerto 80 del ALB)
+          jq -e '[.resource_changes[] | select(.type=="aws_security_group" and (.change.after.name // "" | test("alb-sg"))) | .change.after.ingress[]? | .cidr_blocks[]? | select(. == "0.0.0.0/0")] | length == 0' plan.json
+          # Bucket de coordinacion con bloqueo de acceso publico completo
+          jq -e '[.resource_changes[] | select(.type=="aws_s3_bucket_public_access_block") | .change.after | (.block_public_acls and .block_public_policy and .ignore_public_acls and .restrict_public_buckets)] | all' plan.json
+          # Monitoreo detallado y salud ELB en el ASG (cuando la etapa 2 esta activa)
+          jq -e '[.resource_changes[] | select(.type=="aws_launch_template") | .change.after.monitoring[0].enabled] | all' plan.json
+          jq -e '[.resource_changes[] | select(.type=="aws_autoscaling_group") | .change.after.health_check_type] | all(. == "ELB")' plan.json
           echo "Aserciones IaC superadas."
 
       - name: Resumen del plan para revision
@@ -108,11 +116,19 @@ jobs:
         run: |
           {
             echo '## Plan Terraform'
-            echo "Commit: \`${{ github.sha }}\` · Version objetivo: \`${{ env.TF_VAR_portal_version }}\`"
+            echo "Commit: \`${{ github.sha }}\` · Etapa ASG (crear_asg): \`${{ env.TF_VAR_crear_asg }}\`"
             echo '```'
             terraform show -no-color tfplan
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar .terraform.lock.hcl (versionarlo en el repositorio)
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-lock
+          path: ${{ env.TF_WORKDIR }}/.terraform.lock.hcl
+          retention-days: 7
+          if-no-files-found: warn
 
       - name: Publicar plan (retencion corta)
         uses: actions/upload-artifact@v4

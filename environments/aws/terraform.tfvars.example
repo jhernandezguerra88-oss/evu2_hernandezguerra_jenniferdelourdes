@@ -1,6 +1,8 @@
 # Copiar a un archivo local NO versionado o inyectar con TF_VAR_*
 # (en el pipeline: variables de GitHub Actions, sin secretos).
-x              = 5
-curso          = "c50" # minuscula: formato cNN
-build_ref      = "reemplazar-por-commit"
-portal_version = "v1"
+x             = 5
+curso         = "c50" # minuscula: formato cNN
+build_ref     = "reemplazar-por-commit"
+app_version   = "u3-v1"
+allowed_cidrs = ["203.0.113.10/32"] # IP del operador y del observador (CloudShell)
+crear_asg     = false               # etapa 1; true en la etapa 2
