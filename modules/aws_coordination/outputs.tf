@@ -1,7 +1,7 @@
 output "bucket_id" {
-  value = aws_s3_bucket.this.id
+  value = terraform_data.bucket.output.bucket
 }
 
 output "bucket_arn" {
-  value = aws_s3_bucket.this.arn
+  value = "arn:aws:s3:::${terraform_data.bucket.output.bucket}"
 }
