@@ -1,9 +1,26 @@
-# NexoAndes U3 — Monitoreo, autoescalamiento y remediación automática (AWS)
+# Evaluación Sumativa U3 NexoAndes: monitoreo, autoescalamiento y remediación automática (AWS)
 
 **Estudiante:** Jennifer de Lourdes Hernández Guerra · **Asignatura:** Automatización de Infraestructura con IaC (IC106TICL) · **Sección:** 50
 **Identidad de laboratorio:** X = 5 · alumno `a005` · curso `c50` · prefijo U3 `na-u3-c50-a005` · región `us-east-1`
 
 > **Alcance:** las pruebas operacionales se ejecutan solo en AWS. Por indicación del docente en el chat del curso (Teams, 09-11-2026, 22:22) no se realiza Azure; por eso este repositorio no contiene una base Azure heredada y U3 no modifica ningún recurso Azure.
+
+## Propósito y contenido
+
+Este repositorio contiene el código Terraform, el pipeline de GitHub Actions, los scripts de observación y la documentación de la Evaluación Sumativa U3 (IC106TICL). Despliega en AWS Academy Learner Lab un grupo de Auto Scaling detrás de un balanceador, con política de escalamiento por CPU, remediación por salud ELB, alarmas informativas y un panel de CloudWatch. Se complementa con el Portal Operacional NexoAndes U3 (paquete docente 0.1.2) para ejecutar dos ensayos controlados y separados, uno de demanda y uno de falla. Los ensayos se ejecutaron el 14-12-2026 y la infraestructura se destruyó y verificó al terminar (ver «Resultados y estado final»).
+
+## Estructura del repositorio
+
+| Ruta | Contenido |
+|---|---|
+| `environments/aws/` | Configuración raíz de Terraform, variables, salidas y plantillas `user_data` del Portal |
+| `modules/aws_network`, `aws_compute`, `aws_coordination`, `aws_monitoring` | Módulos de red y ALB, ASG con Launch Template, bucket de coordinación y monitoreo |
+| `.github/workflows/terraform.yml` | Pipeline «Terraform CI/CD U3 (AWS)»: controles, plan, apply con aprobación, plan posterior y destrucción |
+| `observacion/` | Observadores HTTP y de estado (bash y PowerShell), inventario y análisis |
+| `docs/` | Diagrama, matriz de señales, plan de ensayos y declaración de uso de IA |
+| `evidencias/` | Registros CSV del observador HTTP de ambos ensayos |
+
+La ficha de evidencias (`EVU3_HERNANDEZ_GUERRA_JENNIFER.pdf`) se entrega aparte, junto con este repositorio en `EVU3_HERNANDEZ_GUERRA_JENNIFER.zip`.
 
 ## Arquitectura implementada
 
@@ -41,7 +58,7 @@ El pipeline ejecuta formato, TFLint, `validate`, Checkov (bloqueante), plan guar
 ## Operación de los ensayos
 
 1. `observacion/u3_inventario.sh` (ambas regiones) y revisión de sesión y presupuesto.
-2. Observadores en CloudShell: `observacion/u3_http.sh http://<alb> http_<ensayo>.csv` y `observacion/u3_estado.sh <asg> <tg-arn> us-east-1 estado_<ensayo>.log`.
+2. Observadores: HTTP desde el PC con `observacion/u3_http.ps1` (PowerShell) o desde CloudShell con `observacion/u3_http.sh http://<alb> http_<ensayo>.csv`, y `observacion/u3_estado.sh <asg> <tg-arn> us-east-1 estado_<ensayo>.log`.
 3. Portal (`http://<alb>/`): **Generar carga** (demanda) o **Iniciar falla controlada** (falla), con el token del operador y los parámetros autorizados en `docs/plan_ensayos_U3.md`.
 4. Observación hasta cumplir el plan; **Cerrar ensayo tras verificar** solo después de comprobar con consultas independientes.
 5. Restablecer y registrar la base antes del siguiente ensayo. Los ensayos son separados.
@@ -54,7 +71,22 @@ Descargar y depurar los registros (CSV, logs y `events/` del bucket) antes de re
 
 ## Controles de seguridad y excepciones documentadas
 
-Checkov se ejecuta sin exclusión global. Las excepciones puntuales (comentarios `#checkov:skip` con su motivo) están en los módulos: ALB y Target Group por HTTP 80 sin dominio ni certificado; subredes públicas por requerir salida a repositorios; y en el bucket de coordinación, registro de acceso, versionado, replicación y KMS, por tratarse de objetos efímeros de laboratorio sin claves KMS administrables en Learner Lab.
+**Restricción de Learner Lab (bucket de coordinación).** La política de organización del laboratorio niega `s3:GetBucketObjectLockConfiguration` y el recurso `aws_s3_bucket` del proveedor AWS la ejecuta siempre al crear el bucket, por lo que el primer apply falló con `AccessDenied` (hallazgo del 12-12-2026). El bucket se crea con AWS CLI desde `terraform_data` (módulo `aws_coordination`) y su bloqueo de acceso público, cifrado SSE-S3, ciclo de vida y política solo-TLS siguen declarados como recursos de Terraform; el retiro del bucket (`force_destroy`) se ejecuta en la destrucción controlada.
+
+Checkov se ejecuta sin exclusión global. Las excepciones puntuales (comentarios `#checkov:skip` con su motivo) están en los módulos: ALB y Target Group por HTTP 80 sin dominio ni certificado; subredes públicas por requerir salida a repositorios; y el bucket de coordinación (creado con AWS CLI, ver arriba) no es analizado como `aws_s3_bucket`; sus recursos de seguridad sí se analizan.
+
+**Desviación manual declarada (persistencia de sesión).** Durante los ensayos el Portal rechazó confirmaciones que llegaban a otra instancia ("La confirmacion llego a otro backend"). Se activó a mano, en la consola, la persistencia de sesión (cookie generada por el balanceador, 1 día) del Target Group. Ese atributo no está declarado en el código ni en este repositorio; el plan del pipeline posterior a los ensayos (run n.º 28) informó "No changes". Mejora pendiente: declararlo en el módulo `aws_compute`.
+
+## Resultados y estado final
+
+| Ensayo | Resultado |
+|---|---|
+| Demanda | Carga de 300 s (2 procesos al 70 %). La alarma de la política de seguimiento activó el aumento de 2 a 3 instancias y, 17 min después de terminar la carga, la reducción a 2. El observador HTTP registró 625 muestras, todas con HTTP 200. |
+| Falla | Falla controlada en una instancia: destino no sano a los 34 s, sustituta en servicio a los 3 min 8 s y terminación de la afectada por el ASG. El observador HTTP registró 408 muestras con 2 respuestas HTTP 503 en el instante de la falla. |
+
+Un primer intento de carga (13-12-2026) no activó la alarma pese a una CPU de grupo cercana a 35 %; la causa no se determinó y el intento se conserva en la ficha. El detalle, con capturas y horas en UTC, está en la ficha de evidencias (`EVU3_HERNANDEZ_GUERRA_JENNIFER.pdf`). Los registros del observador HTTP están en `evidencias/ensayo1_http.csv` y `evidencias/ensayo2_http.csv`.
+
+**Estado final.** La infraestructura se destruyó por el pipeline (run n.º 29, 25 recursos) y se comprobó con consultas directas a AWS en `us-east-1` y `us-west-2` que no quedan instancias, grupos de Auto Scaling, balanceadores, Target Groups, alarmas, paneles, plantillas ni el bucket `na-u3-c50-a005-ctrl`.
 
 ## Referencias (APA 7.ª edición)
 
