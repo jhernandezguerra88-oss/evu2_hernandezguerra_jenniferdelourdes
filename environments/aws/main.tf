@@ -103,6 +103,10 @@ module "compute" {
   health_grace_seconds  = var.health_grace_seconds
   tags                  = local.tags
   policy_name           = "${local.prefix}-cpu-seguimiento"
+
+  sesion_persistente_segundos = var.sesion_persistente_segundos
+  mantenimiento_min_sano      = var.mantenimiento_min_sano
+  mantenimiento_max_sano      = var.mantenimiento_max_sano
 }
 
 module "monitoring" {

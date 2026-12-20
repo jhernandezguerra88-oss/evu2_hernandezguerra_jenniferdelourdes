@@ -75,7 +75,7 @@ Descargar y depurar los registros (CSV, logs y `events/` del bucket) antes de re
 
 Checkov se ejecuta sin exclusión global. Las excepciones puntuales (comentarios `#checkov:skip` con su motivo) están en los módulos: ALB y Target Group por HTTP 80 sin dominio ni certificado; subredes públicas por requerir salida a repositorios; y el bucket de coordinación (creado con AWS CLI, ver arriba) no es analizado como `aws_s3_bucket`; sus recursos de seguridad sí se analizan.
 
-**Desviación manual declarada (persistencia de sesión).** Durante los ensayos el Portal rechazó confirmaciones que llegaban a otra instancia ("La confirmacion llego a otro backend"). Se activó a mano, en la consola, la persistencia de sesión (cookie generada por el balanceador, 1 día) del Target Group. Ese atributo no está declarado en el código ni en este repositorio; el plan del pipeline posterior a los ensayos (run n.º 28) informó "No changes". Mejora pendiente: declararlo en el módulo `aws_compute`.
+**Persistencia de sesión (corrección posterior a la U3).** Durante los ensayos U3 el Portal rechazó confirmaciones que llegaban a otra instancia ("La confirmacion llego a otro backend") y la persistencia de sesión se activó a mano en la consola. Desde la base del examen está declarada en el módulo `aws_compute` (`stickiness` tipo `lb_cookie`, variable `sesion_persistente_segundos`, 86 400 s por defecto) y se verifica con `aws elbv2 describe-target-group-attributes`. En la misma corrección, `instance_maintenance_policy` quedó parametrizada (mínimo 100 %, máximo 150 %) con una validación que impide que un reemplazo con el grupo al máximo supere máximo + reserva (≤ 6 EC2).
 
 ## Resultados y estado final
 

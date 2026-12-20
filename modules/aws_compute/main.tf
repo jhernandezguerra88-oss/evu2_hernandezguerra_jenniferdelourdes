@@ -84,6 +84,14 @@ resource "aws_lb_target_group" "this" {
     unhealthy_threshold = 2
   }
 
+  # Persistencia de sesion (retro U3, CE7): el Portal exige que la confirmacion
+  # llegue a la misma instancia que inicio el ensayo. Antes se activo a mano en consola.
+  stickiness {
+    enabled         = true
+    type            = "lb_cookie"
+    cookie_duration = var.sesion_persistente_segundos
+  }
+
   deregistration_delay = 30
   tags                 = { Name = "${var.prefix}-tg" }
 }
@@ -135,9 +143,10 @@ resource "aws_autoscaling_group" "this" {
   }
 
   # Un reemplazo por salud lanza la sustituta antes de terminar la instancia afectada.
+  # El techo (max_healthy) se valida en la raiz contra maximo + reserva <= 6 EC2.
   instance_maintenance_policy {
-    min_healthy_percentage = 100
-    max_healthy_percentage = 200
+    min_healthy_percentage = var.mantenimiento_min_sano
+    max_healthy_percentage = var.mantenimiento_max_sano
   }
 
   dynamic "tag" {
