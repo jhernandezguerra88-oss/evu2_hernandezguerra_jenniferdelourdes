@@ -59,13 +59,28 @@ jobs:
           tflint --init
           tflint --recursive
 
-      - name: init (backend S3)
+      # Sin backend: validate y el lockfile no requieren credenciales del laboratorio.
+      # El job Plan inicializa contra el backend S3 real.
+      - name: init (sin backend)
         working-directory: ${{ env.TF_WORKDIR }}
-        run: terraform init -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ env.AWS_DEFAULT_REGION }}"
+        run: terraform init -backend=false -input=false
 
       - name: validate
         working-directory: ${{ env.TF_WORKDIR }}
         run: terraform validate
+
+      - name: Lockfile multiplataforma (Linux y Windows)
+        working-directory: ${{ env.TF_WORKDIR }}
+        run: terraform providers lock -platform=linux_amd64 -platform=windows_amd64
+
+      - name: Publicar .terraform.lock.hcl (versionarlo en el repositorio)
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-lock
+          path: ${{ env.TF_WORKDIR }}/.terraform.lock.hcl
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Checkov (bloqueante)
         uses: bridgecrewio/checkov-action@v12
@@ -122,11 +137,12 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Publicar .terraform.lock.hcl (versionarlo en el repositorio)
+      - name: Publicar .terraform.lock.hcl del plan
         uses: actions/upload-artifact@v4
         with:
-          name: terraform-lock
+          name: terraform-lock-plan
           path: ${{ env.TF_WORKDIR }}/.terraform.lock.hcl
+          include-hidden-files: true
           retention-days: 7
           if-no-files-found: warn
 
