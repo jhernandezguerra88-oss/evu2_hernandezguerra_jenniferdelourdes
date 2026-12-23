@@ -77,6 +77,21 @@ variable "health_grace_seconds" {
   type = number
 }
 
+variable "sesion_persistente_segundos" {
+  description = "Duracion de la cookie de persistencia del ALB (s)"
+  type        = number
+}
+
+variable "mantenimiento_min_sano" {
+  description = "Porcentaje minimo sano durante reemplazos (instance_maintenance_policy)"
+  type        = number
+}
+
+variable "mantenimiento_max_sano" {
+  description = "Porcentaje maximo sano durante reemplazos (instance_maintenance_policy)"
+  type        = number
+}
+
 variable "tags" {
   type = map(string)
 }

@@ -96,6 +96,36 @@ variable "replacement_reserve" {
   }
 }
 
+variable "sesion_persistente_segundos" {
+  description = "Persistencia de sesion del Target Group (cookie del ALB), 1 s a 7 dias"
+  type        = number
+  default     = 86400
+  validation {
+    condition     = var.sesion_persistente_segundos >= 1 && var.sesion_persistente_segundos <= 604800
+    error_message = "La duracion de la cookie debe estar entre 1 y 604800 s."
+  }
+}
+
+variable "mantenimiento_min_sano" {
+  description = "Porcentaje minimo de capacidad sana durante un reemplazo (100 = lanzar antes de terminar)"
+  type        = number
+  default     = 100
+  validation {
+    condition     = var.mantenimiento_min_sano >= 0 && var.mantenimiento_min_sano <= 100
+    error_message = "mantenimiento_min_sano debe estar entre 0 y 100."
+  }
+}
+
+variable "mantenimiento_max_sano" {
+  description = "Porcentaje maximo durante un reemplazo. Con el grupo al maximo no puede superar maximo + reserva (<= 6 EC2)"
+  type        = number
+  default     = 150
+  validation {
+    condition     = var.mantenimiento_max_sano > var.mantenimiento_min_sano && var.mantenimiento_max_sano <= 200 && ceil(var.capacidad_maxima * var.mantenimiento_max_sano / 100) <= var.capacidad_maxima + var.replacement_reserve
+    error_message = "max_sano debe superar a min_sano, no pasar de 200 y, con el grupo al maximo, no superar maximo + reserva (<= 6 EC2)."
+  }
+}
+
 variable "cpu_target" {
   description = "Objetivo de CPU promedio del grupo (%) para la politica de seguimiento de destino"
   type        = number

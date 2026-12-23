@@ -38,7 +38,8 @@ Se reutiliza la base de U2 (VPC `10.5.0.0/16`, subredes `10.5.10.0/24` y `10.5.2
 | Reserva de reemplazo | 2 (máximo 4 + reserva 2 = 6 EC2 totales) |
 | Política | Target tracking `ASGAverageCPUUtilization` = 25 %, calentamiento 120 s |
 | Salud | ASG con `health_check_type = ELB`, gracia 360 s; Target Group `/health`, 10 s, 2/2 |
-| Mantenimiento | `instance_maintenance_policy` 100 % / 200 % (la sustituta se lanza antes de terminar la afectada) |
+| Mantenimiento | `instance_maintenance_policy` 100 % / 150 % (la sustituta se lanza antes de terminar la afectada) |
+| Estrategia de reemplazo | Heredada de U2: ASG nuevo por versión (`na-u3-c50-a005-asg-<app_version>`) detrás del mismo ALB y Target Group, con `create_before_destroy` y `min_elb_capacity`. No se usa Instance Refresh (la SCP del laboratorio deniega `autoscaling:StartInstanceRefresh`, ejecución #8 de U2). Capacidad transitoria: 2 del ASG anterior + 2 del nuevo + reserva 2 = 6 EC2 |
 | Recursos nuevos U3 | prefijo `na-u3-c50-a005`; etiquetas `proyecto=NexoAndes`, `fase=U3`, `alumno`, `curso`, `proveedor=aws` |
 | Recursos heredados de U2 | VPC, subredes, SG, ALB, Target Group y Launch Template conservan el prefijo `na-u2-c50-a005` y la etiqueta `fase=U2` (no se renombran) |
 
@@ -75,7 +76,7 @@ Descargar y depurar los registros (CSV, logs y `events/` del bucket) antes de re
 
 Checkov se ejecuta sin exclusión global. Las excepciones puntuales (comentarios `#checkov:skip` con su motivo) están en los módulos: ALB y Target Group por HTTP 80 sin dominio ni certificado; subredes públicas por requerir salida a repositorios; y el bucket de coordinación (creado con AWS CLI, ver arriba) no es analizado como `aws_s3_bucket`; sus recursos de seguridad sí se analizan.
 
-**Desviación manual declarada (persistencia de sesión).** Durante los ensayos el Portal rechazó confirmaciones que llegaban a otra instancia ("La confirmacion llego a otro backend"). Se activó a mano, en la consola, la persistencia de sesión (cookie generada por el balanceador, 1 día) del Target Group. Ese atributo no está declarado en el código ni en este repositorio; el plan del pipeline posterior a los ensayos (run n.º 28) informó "No changes". Mejora pendiente: declararlo en el módulo `aws_compute`.
+**Persistencia de sesión (corrección posterior a la U3).** Durante los ensayos U3 el Portal rechazó confirmaciones que llegaban a otra instancia ("La confirmacion llego a otro backend") y la persistencia de sesión se activó a mano en la consola. Desde la base del examen está declarada en el módulo `aws_compute` (`stickiness` tipo `lb_cookie`, variable `sesion_persistente_segundos`, 86 400 s por defecto) y se verifica con `aws elbv2 describe-target-group-attributes`. En la misma corrección, `instance_maintenance_policy` quedó parametrizada (mínimo 100 %, máximo 150 %) con una validación que impide que un reemplazo con el grupo al máximo supere máximo + reserva (≤ 6 EC2).
 
 ## Resultados y estado final
 
