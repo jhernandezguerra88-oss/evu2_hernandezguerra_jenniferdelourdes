@@ -1,13 +1,14 @@
 data "aws_caller_identity" "current" {}
 
+# Estrategia de reemplazo (heredada de U2): un ASG por version. local.asg_name incluye app_version;
+# al cambiarla se crea un ASG nuevo detras del mismo ALB/Target Group y el anterior se retira cuando
+# el nuevo tiene destinos sanos (create_before_destroy + min_elb_capacity).
 locals {
   alumno = format("a%03d", var.x)
 
   # Recursos heredados de U2 conservan su prefijo; los recursos nuevos de U3 usan na-u3.
   prefix_u2    = "na-u2-${var.curso}-${local.alumno}"
   prefix       = "na-u3-${var.curso}-${local.alumno}"
-  # Un ASG por version (estrategia heredada de U2): al cambiar app_version se crea un ASG nuevo
-  # detras del mismo ALB/Target Group y el anterior se retira cuando el nuevo tiene destinos sanos.
   asg_name     = "${local.prefix}-asg-${var.app_version}"
   coord_prefix = "${local.prefix}/control"
 
