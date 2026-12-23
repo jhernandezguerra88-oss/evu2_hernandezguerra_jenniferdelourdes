@@ -6,7 +6,9 @@ locals {
   # Recursos heredados de U2 conservan su prefijo; los recursos nuevos de U3 usan na-u3.
   prefix_u2    = "na-u2-${var.curso}-${local.alumno}"
   prefix       = "na-u3-${var.curso}-${local.alumno}"
-  asg_name     = "${local.prefix}-asg"
+  # Un ASG por version (estrategia heredada de U2): al cambiar app_version se crea un ASG nuevo
+  # detras del mismo ALB/Target Group y el anterior se retira cuando el nuevo tiene destinos sanos.
+  asg_name     = "${local.prefix}-asg-${var.app_version}"
   coord_prefix = "${local.prefix}/control"
 
   tags_u2 = {

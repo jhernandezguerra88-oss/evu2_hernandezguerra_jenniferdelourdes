@@ -159,6 +159,11 @@ resource "aws_autoscaling_group" "this" {
   }
 
   lifecycle {
+    # Reemplazo blue-green por version (U2): el ASG nuevo debe cumplir min_elb_capacity
+    # (destinos sanos) antes de destruir el anterior. Instance Refresh no se usa: la SCP del
+    # laboratorio deniega autoscaling:StartInstanceRefresh.
+    create_before_destroy = true
+
     # Atributo que modifica el controlador de escalamiento: Terraform no lo revierte.
     ignore_changes = [desired_capacity]
 

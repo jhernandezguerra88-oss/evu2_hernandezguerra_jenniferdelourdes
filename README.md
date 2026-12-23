@@ -38,7 +38,8 @@ Se reutiliza la base de U2 (VPC `10.5.0.0/16`, subredes `10.5.10.0/24` y `10.5.2
 | Reserva de reemplazo | 2 (máximo 4 + reserva 2 = 6 EC2 totales) |
 | Política | Target tracking `ASGAverageCPUUtilization` = 25 %, calentamiento 120 s |
 | Salud | ASG con `health_check_type = ELB`, gracia 360 s; Target Group `/health`, 10 s, 2/2 |
-| Mantenimiento | `instance_maintenance_policy` 100 % / 200 % (la sustituta se lanza antes de terminar la afectada) |
+| Mantenimiento | `instance_maintenance_policy` 100 % / 150 % (la sustituta se lanza antes de terminar la afectada) |
+| Estrategia de reemplazo | Heredada de U2: ASG nuevo por versión (`na-u3-c50-a005-asg-<app_version>`) detrás del mismo ALB y Target Group, con `create_before_destroy` y `min_elb_capacity`. No se usa Instance Refresh (la SCP del laboratorio deniega `autoscaling:StartInstanceRefresh`, ejecución #8 de U2). Capacidad transitoria: 2 del ASG anterior + 2 del nuevo + reserva 2 = 6 EC2 |
 | Recursos nuevos U3 | prefijo `na-u3-c50-a005`; etiquetas `proyecto=NexoAndes`, `fase=U3`, `alumno`, `curso`, `proveedor=aws` |
 | Recursos heredados de U2 | VPC, subredes, SG, ALB, Target Group y Launch Template conservan el prefijo `na-u2-c50-a005` y la etiqueta `fase=U2` (no se renombran) |
 
