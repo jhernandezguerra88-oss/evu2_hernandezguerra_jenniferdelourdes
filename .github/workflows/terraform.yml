@@ -31,7 +31,7 @@ env:
   TF_VAR_x: ${{ vars.X }}
   TF_VAR_curso: ${{ vars.CURSO }}
   TF_VAR_build_ref: ${{ github.sha }}
-  TF_VAR_app_version: ${{ vars.APP_VERSION || 'u3-v1' }}
+    # app_version se declara solo en environments/aws/variables.tf
   TF_VAR_allowed_cidrs: ${{ vars.ALLOWED_CIDRS }}
   TF_VAR_crear_asg: ${{ inputs.crear_asg || false }}
   AWS_DEFAULT_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
