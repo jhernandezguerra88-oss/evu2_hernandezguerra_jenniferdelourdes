@@ -28,7 +28,7 @@ locals {
     proveedor = "aws"
   }
 
-  # Unica entrada del bootstrap U3: JSON sin secretos. El token del operador
+  # Unica entrada del bootstrap (paquete Portal ET 1.0.0, misma interfaz que U3): JSON sin secretos. El token del operador
   # NO se declara aqui: se carga en S3 fuera del repositorio y de Terraform.
   portal_u3_config = {
     student             = local.alumno
@@ -50,7 +50,7 @@ locals {
   }
 
   portal_user_data = templatefile(
-    "${path.module}/templates/user_data_u3.sh.tpl",
+    "${path.module}/templates/user_data_et.sh.tpl",
     { portal_config_b64 = base64encode(jsonencode(local.portal_u3_config)) }
   )
 }
