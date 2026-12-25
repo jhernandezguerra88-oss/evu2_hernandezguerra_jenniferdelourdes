@@ -1,0 +1,6 @@
+2026-12-25T07:31:46Z
+== us-east-1
+i-0a8338ca0d90f735f	t3.micro	running
+i-0cbbcef88fd952273	t3.micro	running
+== us-west-2
+na-u3-c50-a005-asg-et	2	2	3

@@ -1,0 +1,24 @@
+digraph G {
+  rankdir=LR; fontname="Arial"; node [fontname="Arial", fontsize=11, shape=box, style="rounded,filled", fillcolor="#ffffff"]; edge [fontname="Arial", fontsize=9];
+  label="Examen Transversal Final - cambio u3-v1 -> et (a005, c50, X=5) - 25-12-2026 UTC"; labelloc=t; fontsize=14;
+  subgraph cluster_git { label="GitHub (repositorio evu2_hernandezguerra_jenniferdelourdes)"; style=rounded; color="#555555";
+    tag [label="Version recuperable\netiqueta base-u3-v1\ncommit f0c2a1b"];
+    pr [label="PR #8 examen-version-et\napp_version et, maximo 3,\nobjetivo CPU 40 %\nmerge ea6521e"];
+    pipe [label="Pipeline Terraform CI/CD U3\ncontroles -> plan revisado ->\ngate production -> apply ->\nplan posterior\n(run #44: 2 add / 4 change / 2 destroy)", fillcolor="#eef4ff"];
+    tag -> pr [label="cambio"]; pr -> pipe [label="workflow_dispatch\ncrear_asg + aplicar"];
+  }
+  subgraph cluster_aws { label="AWS us-east-1 (Learner Lab)"; style=rounded; color="#555555";
+    alb [label="ALB na-u2-c50-a005-alb\nendpoint estable (HTTP 80,\nsolo CIDR autorizados)", fillcolor="#fff7e6"];
+    tg [label="Target Group na-u2-c50-a005-tg\n/health 10 s, 2/2\nstickiness lb_cookie 86 400 s", fillcolor="#fff7e6"];
+    old [label="ASG na-u3-c50-a005-asg-u3-v1\n2 x t3.micro (f0c2a1b)\nretirado 06:38:54-06:40:17", fillcolor="#f2f2f2", style="rounded,filled,dashed"];
+    new [label="ASG na-u3-c50-a005-asg-et\nmin 2 / max 3, t3.micro (ea6521e)\nsalud ELB, gracia 360 s\nmantenimiento 100/150 %\ncreado antes de retirar u3-v1\n(create_before_destroy + min_elb_capacity 2)", fillcolor="#e8f7ec"];
+    cw [label="CloudWatch\nTarget tracking ASGAverageCPU 40 %\n(AlarmHigh 3 x 1 min > 40)\nalarmas informativas + panel"];
+    s3 [label="S3 na-u3-c50-a005-ctrl\ncoordinacion del Portal\n(operator.json fuera de Git)"];
+    alb -> tg; tg -> old [style=dashed, label="hasta 06:38:46"]; tg -> new [label="desde 06:38:28"];
+    cw -> new [label="escalar / no escalar"]; new -> s3 [label="ensayos", style=dotted];
+  }
+  pipe -> new;
+  pipe -> old [style=dashed];
+  obs [label="Operador / observadores\nPC: u3_http.ps1 cada 2 s\nCloudShell: estado ASG/TG/CPU", shape=note];
+  obs -> alb [label="/api/check"];
+}
