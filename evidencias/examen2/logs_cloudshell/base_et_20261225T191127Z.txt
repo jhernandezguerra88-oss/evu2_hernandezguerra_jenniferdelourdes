@@ -1,0 +1,4 @@
+Base et paquete ET 2026-12-25T19:11:27Z
+na-u3-c50-a005-asg-et	2	2	3
+i-066c7766750103ac9	healthy
+i-0907c5dd141a6d277	healthy
