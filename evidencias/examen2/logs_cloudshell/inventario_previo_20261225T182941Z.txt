@@ -1,0 +1,4 @@
+Inventario previo (2a ejecucion) 2026-12-25T18:29:43Z
+arn:aws:sts::XXXXXXXXXXXX:assumed-role/voclabs/user5391110=JENNIFER_HERNANDEZ_GUERRA
+== us-east-1
+== us-west-2

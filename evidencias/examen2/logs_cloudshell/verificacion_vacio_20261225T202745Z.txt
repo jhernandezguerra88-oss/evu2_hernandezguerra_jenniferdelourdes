@@ -1,0 +1,7 @@
+Verificacion post-destruccion 2026-12-25T20:27:45Z
+EC2 activas:
+ASG:
+ALB:
+TG:
+Bucket ctrl:
+(ninguno)

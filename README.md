@@ -5,6 +5,8 @@
 
 > **Alcance:** la ejecución operacional del examen se realiza solo en AWS. El docente indicó en la clase de preparación (semana 11) que en Azure no se solicita ni se prueba nada; este repositorio no contiene una definición Azure y el cambio no crea, modifica ni consulta recursos Azure.
 
+> **Paquete del Portal y segunda ejecución (declaración):** la primera ejecución (04:56Z–08:37Z) usó el paquete Portal U3 0.1.2 del repositorio (techos 70 % y 300 s), porque el enunciado indica "Use el paquete Portal U3". Después de cerrarla encontré en EVA el anexo oficial `Anexos_Examen_Transversal_1.zip` (paquete Portal ET 1.0.0, techos 90 % y 600 s). Lo incorporé en el PR #10 y repetí **solo el ensayo de demanda** el mismo día (18:29Z–20:28Z), **fuera de la ventana de 6 horas y sin autorización del docente**, que no respondió a la consulta. Asumo esa decisión. Los resultados de la primera ejecución se mantienen tal como se observaron; los de la segunda se presentan aparte.
+
 ## Cambio evaluado (examen, 25-12-2026)
 
 ![Diagrama del cambio](docs/diagrama_examen.png)
@@ -15,6 +17,7 @@
 | Versión del Portal (`app_version`) | `u3-v1` | `et` (build = commit del merge) |
 | ASG | `na-u3-c50-a005-asg-u3-v1`, 2/2/4 | `na-u3-c50-a005-asg-et`, mínimo 2 / deseado 2 / máximo 3 |
 | Política | target tracking `ASGAverageCPUUtilization` 25 % | target tracking `ASGAverageCPUUtilization` **40 %**, calentamiento 120 s, métrica de 1 min |
+| Paquete del Portal | U3 0.1.2 (`user_data_u3.sh.tpl`, 70 % / 300 s) | 1.ª ejecución: U3 0.1.2 · 2.ª ejecución: **ET 1.0.0** (`user_data_et.sh.tpl`, 90 % / 600 s, PR #10, `57bfe21`) |
 
 - **Estrategia de reemplazo (heredada de U2):** un ASG por versión detrás del mismo ALB y Target Group. El nombre del ASG incluye `app_version`; al cambiarla, Terraform crea el ASG nuevo (`create_before_destroy`), espera 2 destinos sanos (`min_elb_capacity`) y recién entonces retira el anterior. El endpoint del ALB no cambia. No se usa Instance Refresh (la SCP del laboratorio lo deniega).
 - **Fuente única de la versión:** `app_version` se declara solo en `environments/aws/variables.tf`; el pipeline ya no la fija. La reversión consiste en revertir el PR #8 y aplicar por el mismo flujo.
@@ -30,7 +33,29 @@
 | Ensayo de falla | Destino no sano a los 24 s; el ASG lanzó la sustituta a los 35 s, quedó sana a 1 min 51 s y retiró la afectada por fallo de salud ELB; siempre hubo un destino sano; 99,12 % de HTTP 200 (5 × 503 en 16 s). La sustituta respondió `et` por el ALB. |
 | Cierre (run #45) | Plan de destrucción revisado (25 recursos), destrucción aprobada y verificación directa en `us-east-1` y `us-west-2` sin recursos del examen. |
 
-Registros: `evidencias/examen/` (CSV del observador HTTP y registros de CloudShell con el ID de cuenta oculto). Ficha: `EXAMEN_IAC_HERNANDEZ_GUERRA_JENNIFER.pdf`.
+#### Segunda ejecución: ensayo de demanda con el paquete ET 1.0.0 (fuera de la ventana)
+
+Criterio declarado antes de ejecutar: con 2 procesos al 90 % en una instancia, el promedio del grupo debía quedar cerca de 43–45 % (> 40 %), activar la alarma de escalamiento (3 periodos de 1 min > 40 %), llevar el grupo a 3 con la tercera instancia sana sirviendo `et`, y volver a 2 tras 15 periodos bajo 28 %, sin intervención manual.
+
+| Hora (UTC) | Evento observado |
+|---|---|
+| 18:52–19:11 | Despliegue por etapas desde `57bfe21` (23 + 2 recursos); base `et` 2/2/3, 2 destinos sanos; `/api/check`: `phase ET`, `package_version 1.0.0`, `app_version et` |
+| 19:26:09 | Carga: 600 s, 90 % por proceso, 2 procesos, en `i-0907c5dd141a6d277` (trial `b16f9b94…`) |
+| 19:28:16 | CPU promedio del grupo 45,24 % (se mantuvo 44,3–45,3 % con 2 instancias) |
+| 19:30:23 | AlarmHigh OK → ALARM |
+| 19:30:28 | El ASG lanza `i-0460153303eec1ce6` (actividad completa 19:32:35); deseado 3 |
+| 19:31:40 | Primera respuesta HTTP de la tercera instancia: `et` / `57bfe21` |
+| 19:33:23 | AlarmHigh ALARM → OK (promedio con 3 instancias ≈ 30 %) |
+| 19:36:09 | Fin de la carga |
+| 19:51:50 | AlarmLow OK → ALARM |
+| 19:51:56 | El ASG termina `i-066c7766750103ac9` (19:53:08); grupo 2/2, 2 destinos sanos |
+
+- **Continuidad (observador HTTP desde el PC, cada 2 s, 19:18:06Z–20:02:31Z):** 1301 muestras; 1284 HTTP 200 (98,69 %). Las 17 respuestas fallidas fueron *timeouts* de 5 s concentrados entre 19:18:10Z y 19:20:04Z, antes de iniciar la carga, con 2 destinos sanos; no se determinó la causa (posiblemente la red local). Desde 19:20:05Z hasta el final, incluidos la carga y el escalamiento 2→3→2: 1265/1265 HTTP 200; en la ventana de carga 299/299, tiempo máximo 0,51 s. El retiro de `i-066c…` no produjo errores.
+- **Plan posterior a los ensayos** (`crear_asg = true`, sin aplicar): *No changes. Your infrastructure matches the configuration.* El escalamiento no dejó deriva respecto del código.
+- **Cierre:** plan de destrucción revisado (0/0/25), aprobado en el gate `production`; *Apply complete! Resources: 0 added, 0 changed, 25 destroyed*. Verificación directa a las 20:27:45Z: sin EC2, ASG, ALB, Target Groups ni bucket `na-u3`; token local eliminado.
+- **Advertencia del pipeline:** GitHub avisa que `actions/checkout` y otras acciones apuntan a Node.js 20 (en desuso) y se ejecutan forzadas en Node.js 24. No afectó el resultado; queda como mejora actualizar las versiones de las acciones.
+
+Registros: `evidencias/examen/` (primera ejecución) y `evidencias/examen2/` (segunda ejecución): CSV del observador HTTP y registros de CloudShell con el ID de cuenta oculto. Ficha: `EXAMEN_IAC_HERNANDEZ_GUERRA_JENNIFER.pdf`.
 
 ## Propósito y contenido
 
@@ -127,6 +152,8 @@ La infraestructura de la U3 se destruyó por el pipeline (run n.º 29, 25 recurs
 ## Estado final (examen)
 
 La infraestructura del examen se destruyó por el pipeline (run n.º 45, 25 recursos, gate `production`) y se comprobó a las 08:37:21Z con consultas directas a AWS en `us-east-1` y `us-west-2` que no quedan EC2, ASG, ALB, Target Groups, Launch Templates `na-`, VPC del proyecto, alarmas ni el bucket `na-u3-c50-a005-ctrl`. Se conserva solo el bucket del backend de estado.
+
+La segunda ejecución (paquete ET) se destruyó por el mismo flujo (plan de destrucción de 25 recursos revisado y aprobado en `production`) y se comprobó a las 20:27:45Z que no quedan EC2, ASG, ALB, Target Groups ni el bucket de control.
 
 ## Uso de IA
 

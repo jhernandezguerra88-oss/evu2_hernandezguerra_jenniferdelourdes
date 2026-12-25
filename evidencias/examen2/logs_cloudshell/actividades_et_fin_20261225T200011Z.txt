@@ -1,0 +1,9 @@
+Actividades ASG et (reduccion) 2026-12-25T20:00:12Z
+2026-12-25T19:51:56.184000+00:00	2026-12-25T19:53:08+00:00	Successful	Terminating EC2 instance: i-066c7766750103ac9
+2026-12-25T19:30:28.029000+00:00	2026-12-25T19:32:35+00:00	Successful	Launching a new EC2 instance: i-0460153303eec1ce6
+2026-12-25T18:57:43.071000+00:00	2026-12-25T18:59:47+00:00	Successful	Launching a new EC2 instance: i-066c7766750103ac9
+2026-12-25T18:57:42.900000+00:00	2026-12-25T18:59:49+00:00	Successful	Launching a new EC2 instance: i-0907c5dd141a6d277
+--- Historial AlarmLow
+2026-12-25T19:51:50.723000+00:00	Alarm updated from OK to ALARM
+2026-12-25T19:28:50.721000+00:00	Alarm updated from ALARM to OK
+2026-12-25T19:15:07.310000+00:00	Alarm updated from INSUFFICIENT_DATA to ALARM

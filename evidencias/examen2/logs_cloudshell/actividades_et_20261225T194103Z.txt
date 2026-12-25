@@ -1,0 +1,8 @@
+Actividades ASG et 2026-12-25T19:41:05Z
+2026-12-25T19:30:28.029000+00:00	Successful	Launching a new EC2 instance: i-0460153303eec1ce6
+2026-12-25T18:57:43.071000+00:00	Successful	Launching a new EC2 instance: i-066c7766750103ac9
+2026-12-25T18:57:42.900000+00:00	Successful	Launching a new EC2 instance: i-0907c5dd141a6d277
+--- Historial AlarmHigh
+2026-12-25T19:33:23.822000+00:00	Alarm updated from ALARM to OK
+2026-12-25T19:30:23.825000+00:00	Alarm updated from OK to ALARM
+2026-12-25T19:01:23.824000+00:00	Alarm updated from INSUFFICIENT_DATA to OK
