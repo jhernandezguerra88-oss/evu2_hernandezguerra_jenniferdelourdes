@@ -1,0 +1,7 @@
+Inventario previo 2026-12-25T05:02:23Z
+arn:aws:sts::XXXXXXXXXXXX:assumed-role/voclabs/user5391110=JENNIFER_HERNANDEZ_GUERRA
+== us-east-1
+== us-west-2
+== Cuota vCPU On-Demand estandar (us-east-1)
+
+aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetServiceQuota operation: User: arn:aws:sts::XXXXXXXXXXXX:assumed-role/voclabs/user5391110=JENNIFER_HERNANDEZ_GUERRA is not authorized to perform: servicequotas:GetServiceQuota on resource: arn:aws:servicequotas:us-east-1:XXXXXXXXXXXX:ec2/L-1216C47A because no identity-based policy allows the servicequotas:GetServiceQuota action

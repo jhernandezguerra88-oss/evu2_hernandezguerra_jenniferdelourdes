@@ -1,0 +1,28 @@
+Base u3-v1 2026-12-25T05:39:27Z
+ALB: na-u2-c50-a005-alb-919628142.us-east-1.elb.amazonaws.com
+---------------------------------------------
+|         DescribeAutoScalingGroups         |
++---------------------------+----+----+-----+
+|  na-u3-c50-a005-asg-u3-v1 |  2 |  2 |  4  |
++---------------------------+----+----+-----+
+------------------------------------
+|       DescribeTargetHealth       |
++----------------------+-----------+
+|  i-0336ad57bf5ca2079 |  healthy  |
+|  i-0fae5aa470fdfa44d |  healthy  |
++----------------------+-----------+
+---------------------------------------------------------
+|             DescribeTargetGroupAttributes             |
++------------------------------------------+------------+
+|                    Key                   |   Value    |
++------------------------------------------+------------+
+|  stickiness.type                         |  lb_cookie |
+|  stickiness.lb_cookie.duration_seconds   |  86400     |
+|  stickiness.app_cookie.duration_seconds  |  86400     |
+|  stickiness.enabled                      |  true      |
+|  stickiness.app_cookie.cookie_name       |            |
++------------------------------------------+------------+
+
+
+
+

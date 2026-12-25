@@ -1,0 +1,10 @@
+2026-12-25T07:55:01Z
+== Actividades del ASG
+2026-12-25T06:37:22.752000+00:00	Successful	Launching a new EC2 instance: i-0cbbcef88fd952273
+2026-12-25T06:37:22.593000+00:00	Successful	Launching a new EC2 instance: i-0a8338ca0d90f735f
+== Configuracion de las alarmas
+TargetTracking-na-u3-c50-a005-asg-et-AlarmHigh-72bad0fb-8702-4bec-8a59-a4bbabcf0acb	40.0	3	GreaterThanThreshold
+TargetTracking-na-u3-c50-a005-asg-et-AlarmLow-c83f6bbc-d090-4ae7-9f80-c803f5493105	28.0	15	LessThanThreshold
+== Historial TargetTracking-na-u3-c50-a005-asg-et-AlarmHigh-72bad0fb-8702-4bec-8a59-a4bbabcf0acb
+== Historial TargetTracking-na-u3-c50-a005-asg-et-AlarmLow-c83f6bbc-d090-4ae7-9f80-c803f5493105
+2026-12-25T07:47:48.718000+00:00	Alarm updated from ALARM to OK
