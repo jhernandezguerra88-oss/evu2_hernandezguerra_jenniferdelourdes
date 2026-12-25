@@ -34,7 +34,7 @@ variable "build_ref" {
 variable "app_version" {
   description = "Version funcional del Portal U3 que debe devolver /api/check"
   type        = string
-  default     = "u3-v1"
+  default     = "et"
   validation {
     condition     = can(regex("^[A-Za-z0-9._-]{2,40}$", var.app_version))
     error_message = "app_version debe tener 2 a 40 caracteres: letras, numeros, punto, guion o guion bajo."
@@ -83,7 +83,7 @@ variable "capacidad_minima" {
 variable "capacidad_maxima" {
   description = "Capacidad maxima del grupo"
   type        = number
-  default     = 4
+  default     = 3
 }
 
 variable "replacement_reserve" {
@@ -129,7 +129,7 @@ variable "mantenimiento_max_sano" {
 variable "cpu_target" {
   description = "Objetivo de CPU promedio del grupo (%) para la politica de seguimiento de destino"
   type        = number
-  default     = 25
+  default     = 40
 }
 
 variable "warmup_seconds" {
