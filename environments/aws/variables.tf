@@ -145,15 +145,15 @@ variable "health_grace_seconds" {
 }
 
 variable "max_load_seconds" {
-  description = "Techo de duracion de la carga (5 a 300 s)"
+  description = "Techo de duracion de la carga del paquete ET (5 a 600 s)"
   type        = number
-  default     = 300
+  default     = 600
 }
 
 variable "max_cpu_percent" {
-  description = "Techo de ocupacion nominal por proceso de carga (10 a 70)"
+  description = "Techo de ocupacion nominal por proceso de carga del paquete ET (10 a 90)"
   type        = number
-  default     = 70
+  default     = 90
 }
 
 variable "max_workers" {
